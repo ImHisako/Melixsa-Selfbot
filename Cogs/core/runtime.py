@@ -13,13 +13,14 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from pyrogram import Client, enums, filters
+import pyrogram
+from pyrogram import enums, filters
 from pyrogram.errors import PeerIdInvalid
 from pyrogram.types import Message, MessageEntity, ChatPermissions
 
 from . import (
     afk_tools, anti_login_tools, autoreact_tools, config_tools, console_tools, geosint_tools,
-    luna_tools, lyrics_tools, osint_features, osint_tools, soundcloud_tools,
+    luna_tools, lyrics_tools, mtproxy_tools, osint_features, osint_tools, soundcloud_tools,
     persistence_tools, log_tools, jobs_tools, error_tools, backup_tools, ghost_tools, stalk_tools,
 )
 from .catalog import (
@@ -362,7 +363,7 @@ def schedule_delete(message: Message) -> None:
     task.add_done_callback(delete_tasks.discard)
 
 
-async def resolve_user(client: Client, message: Message, argument: str) -> Any:
+async def resolve_user(client: pyrogram.Client, message: Message, argument: str) -> Any:
     if argument:
         identifier: int | str = int(argument) if argument.lstrip("-").isdigit() else argument
         return await client.get_users(identifier)
@@ -371,7 +372,7 @@ async def resolve_user(client: Client, message: Message, argument: str) -> Any:
     raise ValueError("Rispondi a un messaggio oppure indica @username o ID numerico.")
 
 
-async def process_message(client: Client, message: Message, own_id: int) -> None:
+async def process_message(client: pyrogram.Client, message: Message, own_id: int) -> None:
     chat_type = message.chat.type
     own_message = bool(message.from_user and message.from_user.id == own_id)
     if chat_type == enums.ChatType.PRIVATE and message.chat.id == own_id:
@@ -449,7 +450,7 @@ async def handle_event(message: Message, event: str) -> None:
         await writer.submit(LOG_DIR / f"stalk_{user.id}.txt", record, echo=not surveilled)
 
 
-async def connect_soundcloud_on_startup(client: Client) -> None:
+async def connect_soundcloud_on_startup(client: pyrogram.Client) -> None:
     try:
         result = await soundcloud.execute("scconnect", "", state.prefix)
     except Exception as exc:
@@ -469,6 +470,14 @@ async def connect_soundcloud_on_startup(client: Client) -> None:
         console_tools.event("Error", f"Stato SoundCloud nei Messaggi salvati: {exc}", error=True)
 
 
+def telegram_client(env_path: Path) -> pyrogram.Client:
+    api_id, api_hash = config_tools.load_credentials(env_path)
+    config = mtproxy_tools.load(env_path)
+    proxy = config.proxy()
+    console_tools.setup(LOG_DIR, secrets=(api_hash, config.secret))
+    return pyrogram.Client("melixsa", api_id=api_id, api_hash=api_hash, workdir=str(DATA_DIR), proxy=proxy)
+
+
 async def main(*, control=None) -> None:
     from .instance_tools import InstanceLock
 
@@ -482,13 +491,16 @@ async def _main(*, control=None) -> None:
     if osint_jobs.closing:
         osint_jobs = jobs_tools.JobManager()
     try:
-        api_id, api_hash = config_tools.load_credentials(ROOT / ".env")
+        app = telegram_client(ROOT / ".env")
     except ValueError as exc:
+        if control is not None:
+            raise
         raise SystemExit(str(exc)) from exc
     except OSError as exc:
+        if control is not None:
+            raise
         raise SystemExit("Impossibile leggere o salvare .env. Verifica i permessi della cartella del selfbot.") from exc
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    console_tools.setup(LOG_DIR, secrets=(api_hash,))
     console_tools.configure(state.console)
     console_tools.banner(state.prefix, len(COMMANDS - CATEGORY_COMMANDS), state.delete_after)
     if state.load_warning:
@@ -504,16 +516,15 @@ async def _main(*, control=None) -> None:
     asyncio.get_running_loop().set_exception_handler(
         lambda _loop, context: console_tools.event("Error", f"Task: {context.get('message')} | {context.get('exception', '')}", error=True))
     await writer.start()
-    app = Client("melixsa", api_id=api_id, api_hash=api_hash, workdir=str(DATA_DIR))
     own_id: int | None = None
 
     @app.on_message(filters.group | filters.private)
-    async def on_message(client: Client, message: Message) -> None:
+    async def on_message(client: pyrogram.Client, message: Message) -> None:
         if own_id is not None:
             await process_message(client, message, own_id)
 
     @app.on_edited_message(filters.group)
-    async def on_edited_message(_client: Client, message: Message) -> None:
+    async def on_edited_message(_client: pyrogram.Client, message: Message) -> None:
         await handle_event(message, "edited")
 
     @app.on_raw_update(group=-1)

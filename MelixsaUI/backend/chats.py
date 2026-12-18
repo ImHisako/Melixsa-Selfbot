@@ -164,7 +164,7 @@ class ChatService:
         async def collect():
             if before == 1:
                 return []
-            # Kurigram 2.2.26 ignores the deprecated offset_id. max_id is inclusive.
+            # Kurigram's max_id is inclusive, while "before" is exclusive.
             return [message async for message in client.get_chat_history(
                 target, limit=HISTORY_PAGE + 1, max_id=before - 1 if before else 0,
             )]

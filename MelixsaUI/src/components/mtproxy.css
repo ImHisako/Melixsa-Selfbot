@@ -1,0 +1,16 @@
+.mtproxy-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  color: #aa99bb;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.mtproxy-test [role="status"] { flex: 1 1 200px; }
+.mtproxy-test span { display: flex; align-items: center; gap: 7px; }
+.mtproxy-test svg { flex-shrink: 0; }
+.mtproxy-success { color: #9cccac; font-weight: 550; font-variant-numeric: tabular-nums; }
+.mtproxy-error { color: #e5a3ac; }

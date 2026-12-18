@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from pyrogram import raw, types
-from pyrogram.errors import AboutTooLong
+from pyrogram.errors import AboutTooLong, MsgIdInvalid, PeerIdInvalid, UserIdInvalid, UsernameNotOccupied
 from pyrogram.file_id import FileId
 
 from .io_tools import local_io
@@ -23,6 +23,38 @@ def profile_details(profile) -> dict[str, str]:
     if profile is None or not profile.first_name:
         raise ValueError("Nome del profilo Telegram non disponibile.")
     return {field: getattr(profile, field) or "" for field in DETAIL_FIELDS}
+
+
+async def resolve_clone_target(client, message, argument: str, owner_id: int):
+    from . import runtime
+
+    reply = message.reply_to_message
+    sender = reply.from_user if reply else None
+    unresolved = "Telegram non riesce a trovare l'utente. Usa il suo @username oppure rispondi a un suo messaggio recente."
+    try:
+        if sender and argument.isdecimal() and int(argument) == sender.id:
+            user = sender
+        else:
+            user = await runtime.resolve_user(client, message, argument)
+        if user is None or user.id == owner_id or getattr(user, "is_deleted", False):
+            raise ValueError("Scegli un altro utente Telegram con un profilo disponibile.")
+        try:
+            target = await client.get_chat(user.id)
+        except (PeerIdInvalid, UserIdInvalid):
+            if sender and sender.id == user.id:
+                peer = await client.resolve_peer(reply.chat.id)
+                from_message = raw.types.InputUserFromMessage(peer=peer, msg_id=reply.id, user_id=user.id)
+                full = await client.invoke(raw.functions.users.GetFullUser(id=from_message))
+                target = await types.Chat._parse_full(client, full)
+            elif getattr(user, "username", None):
+                target = await client.get_chat(f"@{user.username}")
+            else:
+                raise
+    except (MsgIdInvalid, PeerIdInvalid, UserIdInvalid, UsernameNotOccupied) as exc:
+        raise ValueError(unresolved) from exc
+    if target is None or target.id != user.id:
+        raise ValueError(unresolved)
+    return target
 
 
 def photo_id(photo) -> int | None:

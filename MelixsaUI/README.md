@@ -15,17 +15,18 @@ Per l’uso da terminale su Android consulta la [guida Termux](../docs/TERMUX.md
 4. Premi **Collega Telegram / Connect Telegram** nella Home. Al primo accesso inserisci numero, codice e password di verifica in due passaggi, se richiesta.
 
 Per usare la build pronta **non servono Node.js, Rust o i Build Tools C++**.
-Servono Windows x64, WebView2 e il Python del progetto. La sessione salvata in
+Servono Windows x64, WebView2 e Python 3.10 o successivo con le dipendenze di Melixsa. L’app prova prima `.venv`, poi Python di sistema. La sessione salvata in
 `data/melixsa.session` viene riutilizzata; le credenziali API restano nel backend.
 
 ## Scaricare la build Windows pronta
 
 1. Nella pagina GitHub del progetto apri **Actions → Build MelixsaUI (Windows)**.
 2. Scegli una compilazione riuscita della stessa versione del sorgente e scarica **MelixsaUI-Windows-x64** da **Artifacts**.
-3. Estrai **tutti i file dello ZIP nella cartella principale di Melixsa**, accanto a `Cogs`, `MelixsaUI`, `.venv` e `selfbot.py`.
+3. Estrai **tutti i file dello ZIP nella cartella principale di Melixsa**, accanto a `Cogs`, `MelixsaUI` e `selfbot.py`.
 4. Apri **Apri MelixsaUI.cmd** e collega Telegram dalla Home.
 
 Il pacchetto contiene l’eseguibile, il launcher, le istruzioni e `SHA256SUMS.txt`.
+Se la build include `WebView2Loader.dll`, conserva la DLL accanto all’eseguibile.
 Il backend Python va preparato una volta con la guida principale; non è incorporato
 nell’eseguibile. Conserva sul dispositivo il tuo `.env` e la cartella `data/`.
 
@@ -257,9 +258,9 @@ Il runner risolve npm accanto a Node.js e gestisce i percorsi Windows anche quan
 launcher globale npm è rimasto associato a un'installazione precedente.
 
 `desktop:build` genera `src-tauri/target/release/melixsa-ui.exe` quando i prerequisiti sono
-presenti. Questa versione usa il Python del progetto: conserva l'eseguibile dentro la
-struttura del progetto oppure imposta `MELIXSA_ROOT`. Non è un installer autonomo con
-Python incorporato. Le dipendenze JavaScript e Rust sono bloccate nei rispettivi lockfile.
+presenti. Conserva l'eseguibile dentro la struttura del progetto oppure imposta
+`MELIXSA_ROOT`. L'eseguibile richiede Python sul PC. Le dipendenze JavaScript e Rust
+sono bloccate nei rispettivi lockfile.
 
 ## Struttura
 

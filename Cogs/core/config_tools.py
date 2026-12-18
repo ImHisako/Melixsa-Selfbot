@@ -11,7 +11,9 @@ from pathlib import Path
 
 CREDENTIAL_KEYS = ("TELEGRAM_API_ID", "TELEGRAM_API_HASH")
 OPTIONAL_KEYS = ("WEBNOWPLAYING_PORT", "GEOSEEER_API_KEY", "LRCLIB_CLIENT_CONTACT", "OSINT_INCLUDE_ADULT")
-CONFIG_KEYS = {*CREDENTIAL_KEYS, *OPTIONAL_KEYS}
+# Keep proxy settings out of OPTIONAL_KEYS: the desktop can change them between connections.
+MTPROXY_KEYS = ("MTPROXY_ENABLED", "MTPROXY_HOST", "MTPROXY_PORT", "MTPROXY_SECRET")
+CONFIG_KEYS = {*CREDENTIAL_KEYS, *OPTIONAL_KEYS, *MTPROXY_KEYS}
 ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?([A-Z_][A-Z_0-9]*)\s*=\s*(.*?)\s*$")
 
 
@@ -46,7 +48,7 @@ def save_credentials(path: Path, original: str, credentials: dict[str, str]) -> 
                 written.add(key)
         else:
             lines.append(line)
-    lines.extend(f"{key}={credentials[key]}" for key in CREDENTIAL_KEYS if key not in written)
+    lines.extend(f"{key}={value}" for key, value in credentials.items() if key not in written)
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,

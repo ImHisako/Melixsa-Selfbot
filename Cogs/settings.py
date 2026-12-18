@@ -417,10 +417,7 @@ async def handle_profile_command(client: Client, message: Message, command: str,
             raise ValueError("Profilo Telegram del proprietario non disponibile.")
         path = runtime.DATA_DIR / "profile-backups" / f"{owner.id}.json"
         if command == "cloneprofile":
-            user = await runtime.resolve_user(client, message, argument)
-            if user is None or user.id == owner.id or getattr(user, "is_deleted", False):
-                raise ValueError("Scegli un altro utente Telegram con un profilo disponibile.")
-            target = await client.get_chat(user.id)
+            target = await profile_tools.resolve_clone_target(client, message, argument, owner.id)
             bio_copied = await profile_tools.clone(client, owner, target, path, restore_command)
             result = f"Profilo clonato. Backup salvato in locale. Per ripristinare usa {restore_command}."
             if not bio_copied:

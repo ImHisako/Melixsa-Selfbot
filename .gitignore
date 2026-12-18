@@ -54,6 +54,7 @@ Desktop.ini
 
 # Pacchetto Windows estratto nella cartella principale
 /melixsa-ui.exe
+/WebView2Loader.dll
 /SHA256SUMS.txt
 /Apri MelixsaUI.cmd
 /LEGGIMI.txt

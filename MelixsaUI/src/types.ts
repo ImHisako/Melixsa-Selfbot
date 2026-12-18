@@ -30,6 +30,7 @@ export interface Activity {
 }
 export interface Snapshot {
   settings: Settings;
+  mtproxy: MTProxyStatus;
   afk: { enabled: boolean; message: string };
   profile: Profile | null;
   connection: Connection;
@@ -40,7 +41,16 @@ export interface Snapshot {
   stats: { groups: number; users: number; commands: number; jobs: number };
   events: Activity[];
 }
-export type SettingsPatch = Partial<Settings> & { afk?: { enabled: boolean; message?: string } };
+export interface MTProxyStatus {
+  enabled: boolean;
+  host: string;
+  port: number;
+  has_secret: boolean;
+  managed: boolean;
+  invalid: boolean;
+}
+export type SettingsPatch = (Partial<Settings> & { afk?: { enabled: boolean; message?: string } })
+  | { mtproxy: { enabled: false } | { enabled: true; host: string; port: number; secret: string } };
 
 export interface SurveillanceGroup {
   id: string;

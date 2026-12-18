@@ -17,10 +17,11 @@ def client_with_real_invoke():
     session = SimpleNamespace(is_started=started, WAIT_TIMEOUT=5,
                               send=AsyncMock(return_value=raw.types.Pong(msg_id=1, ping_id=2)))
     session.invoke = MethodType(Session.invoke, session)
-    client = SimpleNamespace(is_connected=True, session=session, no_updates=False,
-                             takeout_id=None, sleep_threshold=10, fetch_peers=AsyncMock(),
-                             resolve_peer=AsyncMock(return_value=raw.types.InputPeerChat(chat_id=100)))
-    client.invoke = MethodType(Client.invoke, client)
+    client = Client("test", in_memory=True)
+    client.is_connected = True
+    client.session = session
+    client.fetch_peers = AsyncMock()
+    client.resolve_peer = AsyncMock(return_value=raw.types.InputPeerChat(chat_id=100))
     return client
 
 

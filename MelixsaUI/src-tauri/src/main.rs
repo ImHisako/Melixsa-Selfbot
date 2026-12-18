@@ -1,7 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::{json, Value};
-use std::{path::PathBuf, process::Stdio, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 use tauri::{Manager, State};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -44,30 +48,72 @@ fn project_root() -> Result<PathBuf, String> {
         })
 }
 
-impl Bridge {
-    fn spawn() -> Result<Self, String> {
-        let root = project_root()?;
-        let python = if cfg!(windows) {
-            root.join(".venv/Scripts/python.exe")
-        } else {
-            root.join(".venv/bin/python")
-        };
-        if !python.is_file() {
-            return Err("Ambiente Python assente. Crea .venv e installa requirements.txt nella cartella Melixsa.".into());
+fn python_process(root: &Path, executable: &Path, version: Option<&str>) -> Command {
+    let mut command = Command::new(executable);
+    command.args(version).current_dir(root).kill_on_drop(true);
+    #[cfg(windows)]
+    command
+        .env("PYTHON_MANAGER_AUTOMATIC_INSTALL", "false")
+        .creation_flags(0x08000000); // CREATE_NO_WINDOW
+    command
+}
+
+async fn find_python(root: &Path) -> Result<Command, String> {
+    #[cfg(windows)]
+    let candidates = [
+        (root.join(".venv/Scripts/python.exe"), None),
+        ("python.exe".into(), None),
+        ("py.exe".into(), Some("-3")),
+        ("python3.exe".into(), None),
+    ];
+    #[cfg(not(windows))]
+    let candidates = [
+        (root.join(".venv/bin/python"), None),
+        ("python3".into(), None),
+        ("python".into(), None),
+    ];
+
+    let check = root.join("Cogs/core/python_check.py");
+    if !check.is_file() {
+        return Err("Aggiorna i sorgenti di Melixsa alla stessa versione dell'app desktop.".into());
+    }
+    let mut missing_dependencies = false;
+    for (executable, version) in candidates {
+        let mut probe = python_process(root, &executable, version);
+        probe
+            .arg("-B")
+            .arg(&check)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Ok(Ok(status)) = tokio::time::timeout(Duration::from_secs(8), probe.status()).await {
+            if status.success() {
+                return Ok(python_process(root, &executable, version));
+            }
+            missing_dependencies |= status.code() == Some(3);
         }
-        let mut command = Command::new(python);
+    }
+    if missing_dependencies {
+        return Err(
+            "Dipendenze Python mancanti. Installa requirements.txt seguendo README.it.md.".into(),
+        );
+    }
+    Err("Python 3.10 o successivo non trovato. Installa Python e riapri Melixsa.".into())
+}
+
+impl Bridge {
+    async fn spawn() -> Result<Self, String> {
+        let root = std::path::absolute(project_root()?)
+            .map_err(|_| "Impossibile risolvere la cartella Melixsa.")?;
+        let mut command = find_python(&root).await?;
         command
             .arg("-u")
             .arg(root.join("MelixsaUI/backend/bridge.py"))
-            .current_dir(root)
             .env("PYTHONIOENCODING", "utf-8")
             .env("NO_COLOR", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true);
-        #[cfg(windows)]
-        command.creation_flags(0x08000000);
+            .stderr(Stdio::null());
         let mut child = command
             .spawn()
             .map_err(|_| "Impossibile avviare il motore Python.".to_string())?;
@@ -125,6 +171,7 @@ async fn bridge_request(
         "snapshot",
         "command_catalog",
         "update_settings",
+        "test_mtproxy",
         "connect",
         "disconnect",
         "refresh_profile",
@@ -152,7 +199,7 @@ async fn bridge_request(
     }
     let mut guard = backend.0.lock().await;
     if guard.is_none() {
-        *guard = Some(Bridge::spawn()?);
+        *guard = Some(Bridge::spawn().await?);
     }
     let result = tokio::time::timeout(
         Duration::from_secs(90),

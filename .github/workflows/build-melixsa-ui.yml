@@ -88,7 +88,7 @@ jobs:
             ''
             "[Scarica MelixsaUI-Windows-x64]($env:ARTIFACT_URL)"
             ''
-            'Estrai lo ZIP nella cartella principale di Melixsa, accanto a Cogs e .venv.'
+            'Estrai lo ZIP nella cartella principale di Melixsa, accanto a Cogs e selfbot.py.'
             'Avvia Apri MelixsaUI.cmd. Il compilatore C++ serve solo al runner GitHub.'
             'Il backend Python del progetto e WebView2 devono essere disponibili sul PC.'
           )

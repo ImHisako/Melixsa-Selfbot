@@ -11,11 +11,6 @@ if not exist "MelixsaUI\backend\bridge.py" (
   pause
   exit /b 1
 )
-if not exist ".venv\Scripts\python.exe" (
-  echo Ambiente Python non trovato. Prepara .venv e requirements.txt come indicato nel README di Melixsa.
-  pause
-  exit /b 1
-)
 if not exist "melixsa-ui.exe" (
   echo Eseguibile non trovato. Estrai anche melixsa-ui.exe dallo ZIP della build.
   pause

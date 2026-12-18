@@ -10,6 +10,7 @@ export async function request<T = Snapshot>(method: string, params: object = {})
 
 // Browser preview is explicitly disconnected and never stores pretend settings.
 export const initialSnapshot: Snapshot = {
+  mtproxy: { enabled: false, host: '', port: 443, has_secret: false, managed: false, invalid: false },
   settings: {
     prefix: '/', delete_after: 40, autoreact: false, autoreact_emojis: ['🖤', '🦇'],
     autoreact_count: 2, minimal_mode: false, anti_login_enabled: true, error_notify: false,

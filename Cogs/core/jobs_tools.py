@@ -60,7 +60,9 @@ class JobManager:
         elif task.exception() is not None:
             job.status = "fallita"
             console_tools.event("Error", f"OSINT #{job.id}: errore interno ({type(task.exception()).__name__})", error=True)
-        job.finished = time.monotonic()
+        # _run ha già registrato la fine, salvo annullamento prima dell'avvio.
+        if job.finished is None:
+            job.finished = time.monotonic()
         # Lo storico conserva solo metadati, senza testo cercato o messaggi.
         completed = sorted((key for key, item in self.jobs.items() if item.status not in ACTIVE),
                            key=lambda key: self.jobs[key].finished or 0)

@@ -10,7 +10,7 @@ Client Telegram per il tuo account personale, con interfaccia desktop Windows e 
 
 Servono **Python 3.10 o successivo**, un account Telegram e il tuo API ID e API hash ottenuti da [my.telegram.org](https://my.telegram.org). Per l’app desktop servono anche **Windows x64 e Microsoft Edge WebView2 Runtime**.
 
-La build desktop pronta usa l’ambiente Python del progetto. **Per eseguirla non servono Node.js, Rust o i Build Tools C++.**
+La build desktop pronta usa Python installato sul PC. **Per eseguirla non servono Node.js, Rust o i Build Tools C++.**
 
 ### 1. Prepara il progetto
 
@@ -21,7 +21,9 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Questo passaggio si fa una volta per computer. Puoi usare direttamente l’ambiente: non serve attivarlo con altri comandi.
+Se Windows riconosce `python` al posto di `py`, usa `python -m venv .venv` nel primo comando. Non serve attivare l’ambiente.
+
+`run.cmd` e l’app desktop provano prima `.venv`, poi `python`, `py -3` e `python3`. Se vuoi usare direttamente Python di sistema, installa le dipendenze con `python -m pip install -r requirements.txt` oppure usa `py -3 -m pip install -r requirements.txt` se avvii Python con `py`.
 
 ### 2. Inserisci le credenziali Telegram
 
@@ -40,6 +42,23 @@ TELEGRAM_API_HASH=replace_with_your_api_hash
 ```
 
 L’ID è numerico; l’hash contiene 32 caratteri esadecimali. Gli altri campi del `.env` sono facoltativi. Il comando di copia conserva un `.env` già presente. Melixsa usa il tuo account personale: non serve un token BotFather.
+
+#### Proxy Telegram facoltativo
+
+Con Melixsa scollegata, apri **Impostazioni → Proxy Telegram**, attiva **Usa MTProxy** e inserisci server, porta e chiave. Puoi anche incollare un link `https://t.me/proxy?…` o `tg://proxy?…` nel campo **Server**.
+
+Premi **Testa proxy** per verificare la risposta di Telegram attraverso il proxy. Il valore in ms misura il tempo di andata e ritorno dopo l’apertura della connessione. Puoi provare i dati prima di salvarli, senza accedere all’account. Per usarli, premi **Salva modifiche** e collega Telegram.
+
+Il terminale e la UI usano lo stesso file `.env`. Per configurarlo a mano, sostituisci i dati di esempio con quelli del tuo proxy prima di attivarlo.
+
+```dotenv
+MTPROXY_ENABLED=1
+MTPROXY_HOST=proxy.example.org
+MTPROXY_PORT=443
+MTPROXY_SECRET=chiave_del_tuo_proxy
+```
+
+Il proxy riguarda solo il login e la sessione Telegram. Se la configurazione attiva non è valida, il collegamento si interrompe. Imposta `MTPROXY_ENABLED=0` per tornare alla connessione diretta conservando i dati. Le variabili di sistema `MTPROXY_*` hanno precedenza sul file e rendono il pannello di sola lettura. La chiave resta in chiaro nel file locale. Evita di condividere il file o il link.
 
 ### 3. Avvia Melixsa
 
@@ -151,7 +170,7 @@ Per usarli, estrai i file del pacchetto nella cartella principale del progetto. 
 | Problema | Soluzione |
 | --- | --- |
 | `py` non viene riconosciuto | Installa Python e riapri PowerShell; se è disponibile `python`, usa `python -m venv .venv` |
-| Mancano `.venv` o moduli Python | Ripeti il punto 1 dell’installazione nella cartella principale |
+| `.venv` punta a un Python rimosso o mancano i moduli | Installa le dipendenze in un Python funzionante seguendo il punto 1 |
 | Credenziali API non valide | Sostituisci i valori di esempio del `.env` con API ID e hash reali |
 | Manca l’eseguibile desktop | Estrai la build Windows completa nella cartella principale oppure usa `run.cmd` |
 | Manca WebView2 | Installa Microsoft Edge WebView2 Runtime |

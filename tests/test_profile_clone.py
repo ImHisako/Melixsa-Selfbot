@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import AsyncMock, call, patch
 
 from pyrogram import enums, raw
-from pyrogram.errors import AboutTooLong
+from pyrogram.errors import AboutTooLong, PeerIdInvalid
 from pyrogram.file_id import FileId, FileType, ThumbnailSource
 
 from Cogs.core import profile_tools, runtime
@@ -96,6 +96,43 @@ class ProfileCloneTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(backup["cloned_photo_id"], 303)
         self.assertEqual(backup["details"]["bio"], self.owner.bio)
         self.assertIn("Bio saltata", runtime.respond.call_args.args[1])
+
+    async def test_resolves_uncached_sender_from_replied_group_message(self):
+        self.message.chat = SimpleNamespace(id=-1001234567890, type=enums.ChatType.SUPERGROUP)
+        self.message.reply_to_message.chat = self.message.chat
+        self.message.reply_to_message.id = 42
+        peer = raw.types.InputPeerChannel(channel_id=1234567890, access_hash=123)
+        self.client.resolve_peer = AsyncMock(return_value=peer)
+        self.client.get_chat.side_effect = [self.owner, PeerIdInvalid()]
+        picture = raw.types.Photo(id=302, access_hash=456, file_reference=b"ref", date=0, dc_id=2,
+                                  sizes=[raw.types.PhotoSize(type="x", w=640, h=640, size=100)])
+        full = raw.types.users.UserFull(
+            full_user=raw.types.UserFull(id=202, settings=raw.types.PeerSettings(),
+                                         notify_settings=raw.types.PeerNotifySettings(), common_chats_count=0,
+                                         about="Bio dal gruppo", profile_photo=picture),
+            chats=[], users=[raw.types.User(id=202, first_name="Luca", access_hash=789)],
+        )
+        self.client.invoke.side_effect = [full, SimpleNamespace(photo=SimpleNamespace(id=303))]
+
+        await self.run_command("cloneprofile", str(self.target.id))
+
+        self.client.get_users.assert_not_awaited()
+        self.client.resolve_peer.assert_awaited_once_with(self.message.chat.id)
+        query = self.client.invoke.await_args_list[0].args[0]
+        self.assertIsInstance(query, raw.functions.users.GetFullUser)
+        self.assertIsInstance(query.id, raw.types.InputUserFromMessage)
+        self.assertEqual((query.id.peer, query.id.msg_id, query.id.user_id), (peer, 42, self.target.id))
+        query.write()
+        self.client.update_profile.assert_awaited_once_with(first_name="Luca", last_name="", bio="Bio dal gruppo")
+        self.assertIsInstance(self.client.invoke.await_args_list[1].args[0], raw.functions.photos.UploadProfilePhoto)
+
+    async def test_unknown_numeric_id_gives_guidance_without_using_unrelated_reply(self):
+        self.client.get_users.side_effect = PeerIdInvalid()
+        with self.assertRaisesRegex(ValueError, "@username"):
+            await self.run_command("cloneprofile", "999")
+        self.client.invoke.assert_not_awaited()
+        self.client.update_profile.assert_not_awaited()
+        self.assertFalse(self.path.exists())
 
     async def test_keeps_backup_after_upload_failure_and_restores_by_reply(self):
         self.client.invoke.side_effect = TimeoutError("Telegram timeout")

@@ -2,13 +2,12 @@ import logging
 import re
 from pathlib import Path
 import tempfile
-from types import MethodType, SimpleNamespace
+from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from pyrogram import Client, enums, raw
 from pyrogram.errors import PeerIdInvalid
-from pyrogram.parser import Parser
 from pyrogram.types import Chat, Message
 
 from Cogs.core import console_tools
@@ -269,17 +268,25 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
     async def test_every_animation_edit_sends_a_complete_codeblock_through_kurigram(self):
         # Usa il vero percorso di modifica della libreria, simulando solo Telegram.
         # Un mock di edit_text non rileverebbe la perdita delle entità PRE.
-        client = SimpleNamespace(
-            parser=Parser(None), link_preview_options=None,
-            resolve_peer=AsyncMock(return_value=raw.types.InputPeerSelf()),
-            invoke=AsyncMock(return_value=SimpleNamespace(updates=[])),
-        )
-        client.edit_message_text = MethodType(Client.edit_message_text, client)
+        def edit_response(request, **kwargs):
+            edited = raw.types.Message(
+                id=request.id, peer_id=raw.types.PeerUser(user_id=99), date=1, out=True,
+                message=request.message, entities=request.entities,
+            )
+            return raw.types.Updates(
+                updates=[raw.types.UpdateEditMessage(message=edited, pts=1, pts_count=1)],
+                users=[raw.types.User(id=99, is_self=True)], chats=[], date=1, seq=1,
+            )
+
+        client = Client("test", in_memory=True)
+        client.resolve_peer = AsyncMock(return_value=raw.types.InputPeerSelf())
+        client.invoke = AsyncMock(side_effect=edit_response)
         argument = '<b>🖤 & ciao</b>'
         for command, frames in luna_tools.ANIMATIONS.items():
             with self.subTest(command=command):
                 client.invoke.reset_mock()
-                msg = message()
+                msg = message(chat_type=enums.ChatType.PRIVATE)
+                msg.chat.id = 99
                 sent = Message(client=client, id=20, chat=Chat(id=msg.chat.id, type=msg.chat.type))
                 msg.answer.return_value = sent
                 with patch.object(selfbot.asyncio, "sleep", new_callable=AsyncMock), \

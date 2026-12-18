@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from Cogs.core import autoreact_tools, config_tools, console_tools, persistence_tools, runtime
+from Cogs.core import autoreact_tools, config_tools, console_tools, mtproxy_tools, persistence_tools, runtime
 from Cogs.core.instance_tools import InstanceLock
 from Cogs.core.io_tools import local_io
 from Cogs.core.saved_profiles import SavedProfiles, profile_name
@@ -100,6 +100,7 @@ class DesktopBridge:
             "last_error": self.last_error,
             "session_available": (runtime.DATA_DIR / "melixsa.session").is_file(),
             "credentials_available": self.credentials_available(),
+            "mtproxy": mtproxy_tools.snapshot(ROOT / ".env"),
             "uptime": int(time.monotonic() - self.started) if self.started else 0,
             "stats": {
                 "groups": len(runtime.state.surveillance),
@@ -120,6 +121,14 @@ class DesktopBridge:
         return all(os.environ.get(key) or saved.get(key) for key in config_tools.CREDENTIAL_KEYS)
 
     async def update_settings(self, values):
+        if isinstance(values, dict) and "mtproxy" in values:
+            if len(values) != 1:
+                raise ValueError("Configurazione MTProxy non valida.")
+            if self.connection not in {"offline", "error"}:
+                raise ValueError("Arresta Melixsa prima di modificare MTProxy.")
+            with InstanceLock(runtime.DATA_DIR / "runtime.lock"):
+                mtproxy_tools.save(ROOT / ".env", values["mtproxy"])
+            return self.snapshot()
         if self.connection in {"connecting", "login_phone", "login_code", "login_password"}:
             raise ValueError("Completa o annulla il collegamento prima di modificare le impostazioni.")
         if self.connection == "connected":
@@ -247,11 +256,7 @@ class DesktopBridge:
         self.login_lock = InstanceLock(runtime.DATA_DIR / "runtime.lock")
         self.login_lock.__enter__()
         try:
-            api_id, api_hash = config_tools.load_credentials(ROOT / ".env")
-            # Configure redaction before any Telegram request can generate a log.
-            console_tools.setup(runtime.LOG_DIR, secrets=(api_hash,))
-            from pyrogram import Client
-            self.login_client = Client("melixsa", api_id=api_id, api_hash=api_hash, workdir=str(runtime.DATA_DIR))
+            self.login_client = runtime.telegram_client(ROOT / ".env")
             self.connection = "connecting"
             authorized = await self.login_client.connect()
             if authorized:
@@ -368,6 +373,11 @@ class DesktopBridge:
             return await self.surveillance.logs(params)
         if method == "snapshot":
             return self.snapshot()
+        if method == "test_mtproxy":
+            if self.connection not in {"offline", "error"}:
+                raise ValueError("Arresta Melixsa prima di testare MTProxy.")
+            latency = await mtproxy_tools.test_proxy(ROOT / ".env", params)
+            return {"latency_ms": latency}
         if method == "update_settings":
             return await self.update_settings(params)
         if method == "refresh_profile":

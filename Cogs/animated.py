@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from pyrogram import Client
 from pyrogram.types import Message
-from html import escape
 
 async def handle_command(client: Client, message: Message, command: str, argument: str) -> None:
     from .core import runtime
@@ -25,12 +24,8 @@ async def handle_command(client: Client, message: Message, command: str, argumen
                 for frame in frames[1:]:
                     await runtime.asyncio.sleep(2)
                     panel = f"[ {title} ]\n{frame.format(text=argument or 'Ciao!')}"
-                    # Kurigram azzera le entità esplicite in edit_message_text:
-                    # ricrea il PRE dal markup a ogni modifica. Escape conserva
-                    # letterali il testo utente e i simboli delle animazioni.
                     await sent.edit_text(
-                        f'<pre language="ini">{escape(panel)}</pre>',
-                        parse_mode=runtime.enums.ParseMode.HTML,
+                        panel, parse_mode=runtime.enums.ParseMode.DISABLED, entities=[runtime.pre_entity(panel)],
                     )
             finally:
                 runtime.schedule_delete(sent)

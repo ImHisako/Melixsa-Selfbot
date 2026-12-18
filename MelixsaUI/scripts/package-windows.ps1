@@ -26,9 +26,19 @@ $outputDirectory = [System.IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 $outputExecutable = Join-Path $outputDirectory 'melixsa-ui.exe'
 Copy-Item -LiteralPath $executable.FullName -Destination $outputExecutable
+$binaries = @($outputExecutable)
+$loader = Join-Path $executable.DirectoryName 'WebView2Loader.dll'
+if (Test-Path -LiteralPath $loader -PathType Leaf) {
+    $outputLoader = Join-Path $outputDirectory 'WebView2Loader.dll'
+    Copy-Item -LiteralPath $loader -Destination $outputLoader
+    $binaries += $outputLoader
+}
 Copy-Item -LiteralPath $launcher -Destination (Join-Path $outputDirectory 'Apri MelixsaUI.cmd')
 Copy-Item -LiteralPath $instructions -Destination (Join-Path $outputDirectory 'LEGGIMI.txt')
 
-$hash = (Get-FileHash -LiteralPath $outputExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -LiteralPath (Join-Path $outputDirectory 'SHA256SUMS.txt') -Value "$hash  melixsa-ui.exe" -Encoding utf8
+$checksums = foreach ($binary in $binaries) {
+    $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $(Split-Path -Leaf $binary)"
+}
+Set-Content -LiteralPath (Join-Path $outputDirectory 'SHA256SUMS.txt') -Value $checksums -Encoding utf8
 Write-Output "Pacchetto Windows pronto: $outputDirectory"
